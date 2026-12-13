@@ -5,6 +5,7 @@ on:
     branches:
       - "main"
       - "arena/28d1c099-perry-interactive-3d-gemini-pr"
+      - "arena/9e8e01f0-perry-interactive-3d-gemini-pr"
   workflow_dispatch:
 
 permissions:
