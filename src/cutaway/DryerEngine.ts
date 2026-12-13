@@ -34,9 +34,6 @@ export class DryerEngine {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
-  private collisionRaycaster = new THREE.Raycaster();
-  private collisionDirection = new THREE.Vector3();
-  private lastCollisionCameraPosition = new THREE.Vector3(Number.POSITIVE_INFINITY, 0, 0);
   private composer: EffectComposer | null = null;
   private bloomPass: UnrealBloomPass | null = null;
   private bokehPass: BokehPass | null = null;
@@ -141,13 +138,16 @@ export class DryerEngine {
     // OrbitControls
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.target.set(...overview.target);
+    this.controls.enableZoom = true;
+    this.controls.enablePan = true;
+    this.controls.enableRotate = true;
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
     this.controls.rotateSpeed = 0.65;
     this.controls.zoomSpeed = 0.85;
     this.controls.panSpeed = 0.65;
     this.controls.minDistance = 3.8;
-    this.controls.maxDistance = 42;
+    this.controls.maxDistance = 60;
     this.controls.maxPolarAngle = Math.PI * 0.492;
     this.controls.minPolarAngle = 0.12;
     this.controls.touches.ONE = THREE.TOUCH.ROTATE;
@@ -156,10 +156,13 @@ export class DryerEngine {
     this.controls.autoRotateSpeed = 0.42;
     this.controls.update();
 
-    // Cancel camera preset glide on user interaction
-    this.controls.addEventListener('start', () => {
-      this.camTransition = null;
-    });
+    // Cancel camera preset glide on ANY first user event: rotate/zoom/pan
+    // ('start') plus explicit wheel/pointerdown/touchstart so a mid-flight wheel
+    // or touch always wins immediately.
+    this.controls.addEventListener('start', this.cancelTransition);
+    this.renderer.domElement.addEventListener('wheel', this.cancelTransition, { passive: true });
+    this.renderer.domElement.addEventListener('pointerdown', this.cancelTransition);
+    this.renderer.domElement.addEventListener('touchstart', this.cancelTransition, { passive: true });
 
     // Build procedural PBR assets & assemblies (cached textures + adaptive mobile/iPad budget)
     this.mats = createMaterialLibrary(this.quality.proceduralTexSize);
@@ -339,6 +342,10 @@ export class DryerEngine {
     };
   }
 
+  private cancelTransition = () => {
+    this.camTransition = null;
+  };
+
   private projectPins() {
     if (!this.callbacks.onPinsUpdate) return;
     const w = this.container.clientWidth;
@@ -414,34 +421,12 @@ export class DryerEngine {
       if (tr.t >= 1) this.camTransition = null;
     }
 
-    this.controls.target.x = THREE.MathUtils.clamp(this.controls.target.x, -42, 42);
-    this.controls.target.y = THREE.MathUtils.clamp(this.controls.target.y, 0.25, 34);
-    this.controls.target.z = THREE.MathUtils.clamp(this.controls.target.z, -28, 28);
     this.controls.update();
-    // Collision guard — keep the camera from tunnelling *inside* the solid dryer
-    // geometry, but never glue it to the shell and never block zoom-out.
-    // The ray is cast from the orbit target (which sits at the column centre)
-    // toward the camera; the first hit is the near shell surface. The camera is
-    // allowed to sit at ANY distance outside that surface, so the user can always
-    // orbit and zoom freely (including all the way back to the overview preset).
-    // We only push the camera OUT (never pull it in) when it has actually
-    // penetrated past the surface (camera distance < surface distance).
-    if (this.camera.position.distanceToSquared(this.lastCollisionCameraPosition) > 0.0025) {
-      this.lastCollisionCameraPosition.copy(this.camera.position);
-      this.collisionDirection.subVectors(this.camera.position, this.controls.target);
-      const distance = this.collisionDirection.length();
-      this.collisionDirection.normalize();
-      this.collisionRaycaster.set(this.controls.target, this.collisionDirection);
-      this.collisionRaycaster.near = 0.001;
-      this.collisionRaycaster.far = Math.max(this.controls.maxDistance, distance + 1);
-      const hit = this.collisionRaycaster.intersectObject(this.dryer.root, true)[0];
-      if (hit && distance < hit.distance - 0.35) {
-        const safe = Math.max(distance, hit.distance + 0.65, this.controls.minDistance);
-        this.camera.position
-          .copy(this.controls.target)
-          .addScaledVector(this.collisionDirection, safe);
-        this.controls.update();
-      }
+    // Underground protection only: clamp the camera height when it dips below the
+    // floor. No radius pinning, no target clamp — the user always wins.
+    const floorY = 0.35;
+    if (this.camera.position.y < floorY) {
+      this.camera.position.y = floorY;
     }
 
     // Update dynamic DOF focus distance to track orbit target
@@ -487,6 +472,10 @@ export class DryerEngine {
     this.mats.dispose();
     this.renderTarget?.dispose();
     this.composer?.dispose();
+    this.renderer.domElement.removeEventListener('wheel', this.cancelTransition);
+    this.renderer.domElement.removeEventListener('pointerdown', this.cancelTransition);
+    this.renderer.domElement.removeEventListener('touchstart', this.cancelTransition);
+    this.controls.removeEventListener('start', this.cancelTransition);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {

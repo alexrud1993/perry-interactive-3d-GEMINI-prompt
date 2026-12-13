@@ -1324,6 +1324,16 @@ input[type="range"]::-moz-range-track {
 
 html, body { overscroll-behavior: none; }
 
+/* Global mobile gesture hygiene: tappable UI never selects text, never shows a tap
+   flash, and the page never pulls-to-refresh. The 3D canvas owns its gestures. */
+body, .app-shell, .viewport-stage, .viewport-container, .bottom-dock-wrap, .cycle-dock, .inspector {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+.viewport-container { touch-action: none; }
+
 @media (pointer: coarse) {
   .icon-btn {
     min-width: 44px;

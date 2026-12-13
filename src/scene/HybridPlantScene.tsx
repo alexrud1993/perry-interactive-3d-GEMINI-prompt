@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { Canvas, useFrame, useLoader, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -148,29 +149,38 @@ function PlantCameraRig({
   inspecting,
   onUserOrbit,
   onProjectDryerPin,
-  colliders,
 }: {
   viewRequest: { view: PlantViewId; nonce: number };
   inspecting: boolean;
-  colliders: THREE.Object3D[];
   onUserOrbit: () => void;
   onProjectDryerPin: (x: number, y: number, visible: boolean) => void;
 }) {
   const controls = useRef<OrbitControlsImpl | null>(null);
   const { size, invalidate } = useThree();
   const camera = useThree((s) => s.camera as THREE.PerspectiveCamera);
+  const gl = useThree((s) => s.gl);
   const flight = useRef<Destination | null>(null);
   const prevNonce = useRef(-1);
+
+  // Ironclad user-wins: ANY first user gesture (rotate/zoom/pan, wheel, pointerdown,
+  // touchstart) cancels the auto-flight immediately. The OrbitControls `start`
+  // event plus explicit canvas listeners guarantee no glide can hijack the view.
+  useEffect(() => {
+    const cancel = () => { flight.current = null; };
+    const el = gl.domElement;
+    el.addEventListener("wheel", cancel, { passive: true });
+    el.addEventListener("pointerdown", cancel);
+    el.addEventListener("touchstart", cancel, { passive: true });
+    return () => {
+      el.removeEventListener("wheel", cancel);
+      el.removeEventListener("pointerdown", cancel);
+      el.removeEventListener("touchstart", cancel);
+    };
+  }, [gl]);
   const scratch = useMemo(() => new THREE.Vector3(), []);
   const scratchSpherical = useMemo(() => new THREE.Spherical(), []);
   const pinAnchor = useMemo(() => new THREE.Vector3(-2.77, 16.4, 2.8), []);
   const pinProj = useMemo(() => new THREE.Vector3(), []);
-  const collisionRaycaster = useMemo(() => new THREE.Raycaster(), []);
-  const cameraDirection = useMemo(() => new THREE.Vector3(), []);
-  const previousCameraPosition = useMemo(
-    () => new THREE.Vector3(Number.POSITIVE_INFINITY, 0, 0),
-    []
-  );
 
   useLayoutEffect(() => {
     const orbit = controls.current;
@@ -182,10 +192,19 @@ function PlantCameraRig({
     const view = STATIONS[viewRequest.view];
     const target = new THREE.Vector3(...view.target);
     const offset = new THREE.Spherical().setFromVector3(new THREE.Vector3(...view.eye).sub(target));
+    const aspect = width / height;
     const span = Math.max(view.height, (view.width * height) / Math.max(1, width - panel));
-    const factor = Math.max(span / (offset.radius * 2.8), 1);
-    offset.radius *= factor;
-    const fov = 2 * THREE.MathUtils.radToDeg(Math.atan(span / (offset.radius * 2)));
+    let fov: number;
+    if (aspect < 1) {
+      // Portrait: push the camera back (moderate FOV) so the whole plant complex
+      // fits the narrow width with ~8% margin instead of relying on a wide FOV.
+      fov = 40;
+      offset.radius = (span * 1.08) / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
+    } else {
+      const factor = Math.max(span / (offset.radius * 2.8), 1);
+      offset.radius *= factor;
+      fov = 2 * THREE.MathUtils.radToDeg(Math.atan(span / (offset.radius * 2)));
+    }
 
     if (prevNonce.current === -1 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       flight.current = null;
@@ -232,32 +251,8 @@ function PlantCameraRig({
       }
       invalidate();
     }
-    orbit.target.x = THREE.MathUtils.clamp(orbit.target.x, -42, 42);
-    orbit.target.y = THREE.MathUtils.clamp(orbit.target.y, 0.5, 36);
-    orbit.target.z = THREE.MathUtils.clamp(orbit.target.z, -30, 30);
     orbit.update();
-    if (camera.position.distanceToSquared(previousCameraPosition) > 0.0025 && colliders.length) {
-      previousCameraPosition.copy(camera.position);
-      cameraDirection.subVectors(camera.position, orbit.target);
-      const distance = cameraDirection.length();
-      cameraDirection.normalize();
-      // Collision guard — keep the camera from tunnelling *inside* solid geometry,
-      // but never glue it to a surface and never block zoom-out. The ray is cast
-      // from the orbit target toward the camera; the first hit is the near
-      // surface. The camera may sit at any distance outside that surface, so the
-      // user can always orbit/zoom freely (back to the full complex overview).
-      // We push the camera OUT (never pull it in) only when it has actually
-      // penetrated past the surface (camera distance < surface distance).
-      collisionRaycaster.set(orbit.target, cameraDirection);
-      collisionRaycaster.near = 0.001;
-      collisionRaycaster.far = Math.max(orbit.maxDistance, distance + 1);
-      const hit = collisionRaycaster.intersectObjects(colliders, false)[0];
-      if (hit && distance < hit.distance - 0.35) {
-        const safe = Math.max(distance, hit.distance + 0.65, orbit.minDistance);
-        camera.position.copy(orbit.target).addScaledVector(cameraDirection, safe);
-        orbit.update();
-      }
-    }
+    // Underground protection only — never pin the radius or the target.
     if (camera.position.y < 0.32) {
       camera.position.y = 0.32;
       camera.lookAt(orbit.target);
@@ -281,13 +276,16 @@ function PlantCameraRig({
     <OrbitControls
       ref={controls}
       makeDefault
+      enableZoom
+      enablePan
+      enableRotate
       enableDamping
       dampingFactor={0.1}
       touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
-      minDistance={5}
+      minDistance={3}
       maxDistance={345}
       minPolarAngle={0.012}
-      maxPolarAngle={2.42}
+      maxPolarAngle={Math.PI * 0.485}
       onStart={() => {
         flight.current = null;
         onUserOrbit();
@@ -816,22 +814,19 @@ function PlantGlbModel({
   onInspect,
   onOpenDryerCutaway,
   onLoaded,
-  onCollisionMeshes,
 }: {
   playing: boolean;
   plantCutaway: boolean;
   onInspect: (id: string) => void;
   onOpenDryerCutaway: () => void;
   onLoaded: () => void;
-  onCollisionMeshes: (meshes: THREE.Object3D[]) => void;
 }) {
   const gltf = useLoader(GLTFLoader, `${import.meta.env.BASE_URL}perry.glb`, (loader) =>
     loader.setMeshoptDecoder(MeshoptDecoder)
   );
-  const { plant, rotors, collisionMeshes, walls, filling, dryerShells } = useMemo(() => {
+  const { plant, rotors, walls, filling, dryerShells } = useMemo(() => {
     const plant = gltf.scene.clone(true);
     const rotors: THREE.Mesh[] = [];
-    const collisionMeshes: THREE.Object3D[] = [];
     const walls: THREE.Mesh[] = [];
     const filling: THREE.Mesh[] = [];
     const dryerShells: Array<{
@@ -842,7 +837,6 @@ function PlantGlbModel({
 
     plant.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
-      if (!obj.name.startsWith("ground")) collisionMeshes.push(obj);
       obj.castShadow = !obj.name.startsWith("ground");
       obj.receiveShadow = true;
       if (obj.name.startsWith("rotor-") && obj.name.endsWith("_Cast")) rotors.push(obj);
@@ -857,17 +851,15 @@ function PlantGlbModel({
         dryerShells.push({ mesh: obj, origMat: obj.material, xrayMat });
       }
     });
-    return { plant, rotors, collisionMeshes, walls, filling, dryerShells };
+    return { plant, rotors, walls, filling, dryerShells };
   }, [gltf.scene]);
 
   useEffect(() => {
-    onCollisionMeshes(collisionMeshes);
     onLoaded();
     return () => {
-      onCollisionMeshes([]);
       dryerShells.forEach((d) => d.xrayMat.dispose());
     };
-  }, [collisionMeshes, dryerShells, onCollisionMeshes, onLoaded]);
+  }, [dryerShells, onLoaded]);
 
   const { invalidate } = useThree();
 
@@ -1003,11 +995,22 @@ export function HybridPlantScene() {
   const [pageHidden, setPageHidden] = useState(false);
   const [glbLoaded, setGlbLoaded] = useState(false);
   const dryerPinRef = useRef<HTMLButtonElement | null>(null);
-  const collisionMeshesRef = useRef<THREE.Object3D[]>([]);
   const handleGlbLoaded = useCallback(() => setGlbLoaded(true), []);
-  const registerCollisionMeshes = useCallback((meshes: THREE.Object3D[]) => {
-    collisionMeshesRef.current.splice(0, collisionMeshesRef.current.length, ...meshes);
-  }, []);
+  // Tap-vs-drag bookkeeping so an orbit gesture never counts as a click on empty space.
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const dragMovedRef = useRef(0);
+  const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    dragStartRef.current = { x: e.clientX, y: e.clientY };
+    dragMovedRef.current = 0;
+  };
+  const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const start = dragStartRef.current;
+    if (!start) return;
+    dragMovedRef.current = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+  };
+  const handlePointerUp = () => {
+    dragStartRef.current = null;
+  };
 
   useEffect(() => {
     const onVis = () => setPageHidden(document.hidden);
@@ -1067,7 +1070,13 @@ export function HybridPlantScene() {
 
   return (
     <SceneBoundary title={t.webglFallbackTitle} body={t.webglFallbackBody}>
-      <div className="viewport-container">
+      <div
+        className="viewport-container"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+      >
         {!glbLoaded && (
           <div className="glb-loading-pill" role="status" aria-live="polite">
             {t.loadingScene}
@@ -1083,7 +1092,11 @@ export function HybridPlantScene() {
             gl.toneMapping = THREE.ACESFilmicToneMapping;
             gl.toneMappingExposure = 0.88;
           }}
-          onPointerMissed={() => selectEquipment(null)}
+          onPointerMissed={() => {
+            // Only treat a genuine tap (nothing dragged) as a click on empty space.
+            if (dragMovedRef.current > 8) return;
+            selectEquipment(null);
+          }}
         >
           <Suspense fallback={null}>
             <PlantGlbModel
@@ -1092,7 +1105,6 @@ export function HybridPlantScene() {
               onInspect={(id) => selectEquipment(id)}
               onOpenDryerCutaway={() => openDryerCutawayFromPlant("overview")}
               onLoaded={handleGlbLoaded}
-              onCollisionMeshes={registerCollisionMeshes}
             />
             <OutdoorDryerXRayInterior
               visible={siloCutaway}
@@ -1111,7 +1123,6 @@ export function HybridPlantScene() {
             <PlantCameraRig
               viewRequest={plantViewRequest}
               inspecting={Boolean(selectedId)}
-              colliders={collisionMeshesRef.current}
               onUserOrbit={() => {
                 if (isCycle) disableCycleAutoCam();
               }}
