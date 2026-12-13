@@ -2,10 +2,7 @@ name: Deploy Perry Interactive 3D to GitHub Pages
 
 on:
   push:
-    branches:
-      - "main"
-      - "arena/28d1c099-perry-interactive-3d-gemini-pr"
-      - "arena/9e8e01f0-perry-interactive-3d-gemini-pr"
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
