@@ -1,0 +1,1519 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mockup 3 — Perry 3D</title>
+    <style>
+      :root {
+        --bg-canvas: #f4f6f8;
+        --bg-surface: #ffffff;
+        --bg-surface-translucent: rgba(255, 255, 255, 0.96);
+        --bg-subtle: #eef2f6;
+        --border: #d0d7e2;
+        --border-strong: #7b8697;
+        --ink: #111827;
+        --ink-muted: #4b5563;
+        --primary: #1d5bbf;
+        --primary-hover: #16489a;
+        --primary-soft: #e8f0fc;
+        --accent: #0e7490;
+        --accent-soft: #e0f2fe;
+        --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.06);
+        --shadow-md: 0 8px 24px rgba(17, 24, 39, 0.1);
+        --radius: 10px;
+      }
+
+      body[data-palette="warm"] {
+        --bg-canvas: #f4f1ea;
+        --bg-surface: #fcfbf8;
+        --bg-surface-translucent: rgba(252, 251, 248, 0.96);
+        --bg-subtle: #ece6da;
+        --border: #d6cebf;
+        --border-strong: #7c7161;
+        --ink: #1c1917;
+        --ink-muted: #57534e;
+        --primary: #0f766e;
+        --primary-hover: #0b5a54;
+        --primary-soft: #e6f4f1;
+        --accent: #92400e;
+        --accent-soft: #fef3c7;
+        --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06);
+        --shadow-md: 0 8px 24px rgba(28, 25, 23, 0.1);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+        background: var(--bg-canvas);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      :focus-visible {
+        outline: 2.5px solid var(--primary);
+        outline-offset: 2px;
+      }
+
+      .pin[aria-pressed="true"]:focus-visible,
+      .dock-btn[aria-pressed="true"]:focus-visible,
+      .btn-primary:focus-visible {
+        outline-color: var(--ink);
+        box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4.5px var(--primary);
+      }
+
+      .app {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      /* Single compact top bar (52px) */
+      .topbar {
+        min-height: 52px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 0 18px;
+        background: var(--bg-surface);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .brand-name {
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        color: var(--ink);
+      }
+
+      /* Accessible Tabs */
+      .tablist {
+        display: flex;
+        align-items: stretch;
+        min-height: 52px;
+        gap: 4px;
+      }
+
+      [role="tab"] {
+        position: relative;
+        border: none;
+        background: transparent;
+        color: var(--ink-muted);
+        padding: 0 14px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        transition: color 0.14s ease;
+      }
+
+      [role="tab"]:hover {
+        color: var(--ink);
+      }
+
+      [role="tab"][aria-selected="true"] {
+        color: var(--primary);
+      }
+
+      [role="tab"][aria-selected="true"]::after {
+        content: "";
+        position: absolute;
+        inset: auto 10px 0;
+        border-block-end: 2.5px solid var(--primary);
+      }
+
+      .topbar-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .segmented {
+        display: inline-flex;
+        padding: 2px;
+        border-radius: 7px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-strong);
+      }
+
+      .seg-btn {
+        border: none;
+        background: transparent;
+        color: var(--ink-muted);
+        min-height: 28px;
+        padding: 5px 11px;
+        border-radius: 5px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .seg-btn[aria-pressed="true"] {
+        background: var(--bg-surface);
+        color: var(--ink);
+        box-shadow: var(--shadow-sm);
+      }
+
+      /* Viewport */
+      .viewport {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        background: var(--bg-canvas);
+      }
+
+      /* Visible disclaimer pill across ALL tabs (PRD M5) */
+      .model-note-pill {
+        position: absolute;
+        top: 14px;
+        left: 16px;
+        z-index: 14;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 30px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        background: var(--bg-surface-translucent);
+        border: 1px solid var(--border-strong);
+        color: var(--ink);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: var(--shadow-sm);
+      }
+
+      .model-note-pill:hover {
+        border-color: var(--primary);
+        color: var(--primary);
+      }
+
+      [role="tabpanel"] {
+        position: relative;
+        width: 100%;
+        height: 100%;
+      }
+
+      [role="tabpanel"][hidden] {
+        display: none;
+      }
+
+      .scene-stage {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /* Shared container so pins stay locked to scene during zoom */
+      .zoom-canvas {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        transform-origin: 43% 46%;
+        transition: transform 0.35s ease;
+      }
+
+      .zoom-canvas.dryer-only {
+        transform: scale(1.42);
+      }
+
+      .scene-media {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      /* Crop out generated fake HUD edges from cutaway reference image */
+      .cutaway-media {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scale(1.22) translateY(-2%);
+        transform-origin: 50% 45%;
+        display: block;
+      }
+
+      .img-fallback {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+        color: var(--ink-muted);
+        background: var(--bg-subtle);
+        font-size: 14px;
+      }
+
+      .img-fallback[hidden] {
+        display: none;
+      }
+
+      /* Pins */
+      .pin {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 30px;
+        padding: 4px 11px 4px 5px;
+        border-radius: 999px;
+        background: var(--bg-surface-translucent);
+        border: 1.5px solid var(--border-strong);
+        color: var(--ink);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: var(--shadow-sm);
+        transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+        z-index: 10;
+        white-space: nowrap;
+      }
+
+      .pin[hidden] {
+        display: none;
+      }
+
+      .pin:hover {
+        border-color: var(--primary);
+        transform: translate(-50%, -50%) translateY(-1px);
+      }
+
+      .pin[aria-pressed="true"] {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: #ffffff;
+      }
+
+      .pin-num {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--bg-subtle);
+        color: var(--ink);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .pin[aria-pressed="true"] .pin-num {
+        background: rgba(255, 255, 255, 0.24);
+        color: #ffffff;
+      }
+
+      /* On-demand right inspection drawer */
+      .inspector {
+        position: absolute;
+        top: 14px;
+        right: 16px;
+        width: 304px;
+        max-width: calc(100% - 32px);
+        background: var(--bg-surface-translucent);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-md);
+        padding: 14px 16px;
+        z-index: 16;
+      }
+
+      .inspector[hidden] {
+        display: none;
+      }
+
+      .inspector-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .inspector-nav {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .inspector-code {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 3px 8px;
+        border-radius: 5px;
+      }
+
+      .icon-btn {
+        border: 1px solid var(--border-strong);
+        background: var(--bg-subtle);
+        color: var(--ink);
+        width: 32px;
+        height: 32px;
+        border-radius: 7px;
+        font-size: 14px;
+        line-height: 1;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .icon-btn:hover {
+        border-color: var(--primary);
+        color: var(--primary);
+      }
+
+      .inspector-title {
+        margin: 0 0 6px;
+        font-size: 15px;
+        font-weight: 700;
+      }
+
+      .inspector-body {
+        margin: 0 0 12px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--ink-muted);
+      }
+
+      .inspector-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .btn {
+        border: 1px solid var(--border-strong);
+        background: var(--bg-subtle);
+        color: var(--ink);
+        min-height: 32px;
+        padding: 6px 12px;
+        border-radius: 7px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .btn:hover {
+        border-color: var(--primary);
+        color: var(--primary);
+      }
+
+      .btn[aria-pressed="true"] {
+        background: var(--primary-soft);
+        border-color: var(--primary);
+        color: var(--primary);
+      }
+
+      .btn-primary {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover {
+        background: var(--primary-hover);
+        border-color: var(--primary-hover);
+        color: #ffffff;
+      }
+
+      details.source-details {
+        border-top: 1px solid var(--border);
+        padding-top: 8px;
+        font-size: 12px;
+        color: var(--ink-muted);
+      }
+
+      details.source-details summary {
+        cursor: pointer;
+        font-weight: 600;
+        color: var(--ink);
+        list-style: none;
+        min-height: 32px;
+        padding: 6px 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      details.source-details summary::after {
+        content: "+";
+        font-weight: 700;
+        color: var(--ink-muted);
+      }
+
+      details.source-details[open] summary::after {
+        content: "−";
+      }
+
+      details.source-details p {
+        margin: 6px 0 0;
+        line-height: 1.45;
+      }
+
+      .legend-note {
+        margin-top: 6px;
+        font-size: 11px;
+        color: var(--ink-muted);
+      }
+
+      /* Centered Bottom Dock */
+      .bottom-dock {
+        position: absolute;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        z-index: 15;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px;
+        border-radius: var(--radius);
+        background: var(--bg-surface-translucent);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--border-strong);
+        box-shadow: var(--shadow-md);
+        max-width: calc(100% - 24px);
+      }
+
+      .dock-btn {
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--ink);
+        min-height: 32px;
+        padding: 6px 12px;
+        border-radius: 7px;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .dock-btn:hover {
+        background: var(--bg-subtle);
+      }
+
+      .dock-btn[aria-pressed="true"] {
+        background: var(--primary);
+        color: #ffffff;
+      }
+
+      .swatch-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+        flex-shrink: 0;
+      }
+
+      .dock-sep {
+        width: 1px;
+        height: 18px;
+        background: var(--border);
+      }
+
+      /* Native Popover */
+      [popover]#model-disclaimer {
+        margin: auto;
+        max-width: 440px;
+        padding: 18px 20px;
+        border-radius: 12px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-surface);
+        color: var(--ink);
+        box-shadow: var(--shadow-md);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      [popover]#model-disclaimer::backdrop {
+        background: rgba(17, 24, 39, 0.25);
+      }
+
+      .popover-title {
+        margin: 0 0 8px;
+        font-size: 15px;
+        font-weight: 700;
+      }
+
+      /* Tab 2: Precision Cycle Player */
+      .cycle-dock {
+        position: absolute;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        width: min(860px, calc(100% - 24px));
+        padding: 12px 14px;
+        border-radius: var(--radius);
+        background: var(--bg-surface-translucent);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--border-strong);
+        box-shadow: var(--shadow-md);
+        z-index: 15;
+      }
+
+      .cycle-top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+      }
+
+      .cycle-slider {
+        flex: 1;
+        min-width: 140px;
+        accent-color: var(--primary);
+        cursor: pointer;
+        height: 20px;
+      }
+
+      .cycle-hint {
+        font-size: 12px;
+        color: var(--ink-muted);
+      }
+
+      .cycle-steps {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 6px;
+      }
+
+      .step-chip {
+        border: 1px solid var(--border-strong);
+        background: var(--bg-subtle);
+        color: var(--ink);
+        min-height: 32px;
+        padding: 6px 8px;
+        border-radius: 7px;
+        font-size: 11.5px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .step-chip[aria-current="step"] {
+        border-color: var(--primary);
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+
+      .active-marker {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        padding: 7px 12px;
+        border-radius: 8px;
+        background: var(--primary);
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 600;
+        box-shadow: var(--shadow-md);
+        transition: left 0.4s ease, top 0.4s ease;
+        z-index: 12;
+      }
+
+      /* Tab 3: Cutaway Tags */
+      .cut-tag {
+        position: absolute;
+        padding: 6px 11px;
+        border-radius: 7px;
+        background: var(--bg-surface-translucent);
+        border: 1px solid var(--border-strong);
+        border-left: 3.5px solid #ca8a04;
+        font-size: 12px;
+        font-weight: 600;
+        box-shadow: var(--shadow-sm);
+        z-index: 12;
+      }
+
+      .cut-tag[hidden] {
+        display: none;
+      }
+
+      .cut-tag.warm-zone { border-left-color: #d97706; }
+      .cut-tag.cool-zone { border-left-color: #0891b2; }
+
+      /* Tab 4: Angles */
+      .angles-grid {
+        width: 100%;
+        height: 100%;
+        padding: 54px 24px 24px;
+        display: grid;
+        grid-template-columns: 1.55fr 1fr;
+        gap: 20px;
+        align-items: center;
+        overflow-y: auto;
+      }
+
+      .sheet-box {
+        position: relative;
+        border-radius: var(--radius);
+        overflow: hidden;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-surface);
+        box-shadow: var(--shadow-md);
+        max-height: calc(100vh - 140px);
+      }
+
+      .sheet-box img {
+        width: 100%;
+        height: auto;
+        max-height: calc(100vh - 142px);
+        object-fit: contain;
+        display: block;
+      }
+
+      .quad-frame {
+        position: absolute;
+        width: 50%;
+        height: 50%;
+        border: 2.5px solid var(--primary);
+        background: color-mix(in srgb, var(--primary) 10%, transparent);
+        pointer-events: none;
+        transition: left 0.2s ease, top 0.2s ease;
+      }
+
+      .preset-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .preset-item {
+        text-align: left;
+        padding: 13px 15px;
+        border-radius: var(--radius);
+        border: 1px solid var(--border-strong);
+        background: var(--bg-subtle);
+        color: var(--ink);
+        cursor: pointer;
+      }
+
+      .preset-item[aria-checked="true"] {
+        border-color: var(--primary);
+        background: var(--primary-soft);
+      }
+
+      .preset-item strong {
+        display: block;
+        font-size: 13.5px;
+        margin-bottom: 3px;
+      }
+
+      .preset-item span {
+        font-size: 12px;
+        color: var(--ink-muted);
+      }
+
+      @media (max-width: 960px) {
+        .cycle-steps { grid-template-columns: repeat(2, 1fr); }
+        .angles-grid { grid-template-columns: 1fr; padding-top: 56px; }
+        .topbar { height: auto; padding: 8px 12px; flex-wrap: wrap; }
+        .tablist { min-height: 40px; overflow-x: auto; }
+      }
+
+      @media (max-width: 680px) {
+        .bottom-dock {
+          flex-wrap: wrap;
+          justify-content: center;
+        }
+        .dock-sep { display: none; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .zoom-canvas,
+        .pin,
+        .active-marker,
+        .quad-frame,
+        [role="tab"] {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body data-palette="light">
+    <div class="app">
+      <h1 class="sr-only" data-i18n="pageHeading">Perry 3D — Інтерактивна демонстрація зерносушильного комплексу</h1>
+
+      <!-- Single Compact Header -->
+      <header class="topbar">
+        <div class="brand">
+          <!-- Approved Logo Variant D: Grain Cycle -->
+          <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M16 40C16 24 28 14 44 16" stroke="var(--primary)" stroke-width="5" stroke-linecap="round"/>
+            <path d="M48 24C48 40 36 50 20 48" stroke="var(--accent)" stroke-width="5" stroke-linecap="round"/>
+            <polygon points="44,10 52,17 42,22" fill="var(--primary)"/>
+            <polygon points="20,54 12,47 22,42" fill="var(--accent)"/>
+            <rect x="27" y="25" width="10" height="14" rx="2.5" fill="var(--ink)"/>
+          </svg>
+          <span class="brand-name">Perry 3D</span>
+        </div>
+
+        <div class="tablist" role="tablist" data-i18n-aria="tablistAria" aria-label="Режими огляду">
+          <button type="button" role="tab" id="tab-complex" aria-controls="panel-complex" aria-selected="true" tabindex="0" data-i18n="tabComplex">Огляд комплексу</button>
+          <button type="button" role="tab" id="tab-cycle" aria-controls="panel-cycle" aria-selected="false" tabindex="-1" data-i18n="tabCycle">Цикл роботи</button>
+          <button type="button" role="tab" id="tab-inside" aria-controls="panel-inside" aria-selected="false" tabindex="-1" data-i18n="tabInside">Всередині сушарки</button>
+          <button type="button" role="tab" id="tab-angles" aria-controls="panel-angles" aria-selected="false" tabindex="-1" data-i18n="tabAngles">Ракурси</button>
+        </div>
+
+        <div class="topbar-right">
+          <div class="segmented" role="group" data-i18n-aria="paletteGroupAria" aria-label="Вибір палітри">
+            <button type="button" class="seg-btn" aria-pressed="true" data-palette-btn="light" data-i18n="palLight">Світла</button>
+            <button type="button" class="seg-btn" aria-pressed="false" data-palette-btn="warm" data-i18n="palWarm">Тепла</button>
+          </div>
+          <div class="segmented" role="group" data-i18n-aria="langGroupAria" aria-label="Вибір мови">
+            <button type="button" class="seg-btn" aria-pressed="true" data-lang-btn="uk">UA</button>
+            <button type="button" class="seg-btn" aria-pressed="false" data-lang-btn="en">EN</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Viewport -->
+      <main class="viewport">
+        <!-- Always-visible discreet preliminary disclaimer pill across ALL tabs (PRD M5) -->
+        <button
+          type="button"
+          class="model-note-pill"
+          popovertarget="model-disclaimer"
+          data-i18n="prelimBadge"
+        >
+          ⓘ Попередня 3D-модель · не креслення
+        </button>
+
+        <!-- Polite live region for status announcements -->
+        <div id="statusLive" class="sr-only" aria-live="polite"></div>
+
+        <!-- PANEL 1: FULL COMPLEX -->
+        <section role="tabpanel" id="panel-complex" aria-labelledby="tab-complex" tabindex="0">
+          <div class="scene-stage">
+            <div class="zoom-canvas" id="zoomCanvas">
+              <img
+                id="complexPhoto"
+                class="scene-media"
+                src="./assets/concept4-diorama.jpg"
+                data-i18n-alt="altComplex"
+                alt="Зерносушильний комплекс Perry S219"
+                onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
+              />
+              <div class="img-fallback" hidden data-i18n="imgFallback">Не вдалося завантажити зображення комплексу.</div>
+
+              <button type="button" class="pin" style="left: 16%; top: 64%;" aria-pressed="false" aria-expanded="false" aria-controls="inspector" data-pin="intake">
+                <span class="pin-num">1</span><span data-i18n="pinIntake">Приймання зерна</span>
+              </button>
+              <button type="button" class="pin" style="left: 33%; top: 55%;" aria-pressed="false" aria-expanded="false" aria-controls="inspector" data-pin="aspirator">
+                <span class="pin-num">2</span><span data-i18n="pinClean">Очищення AC-60</span>
+              </button>
+              <button type="button" class="pin" style="left: 43%; top: 36%;" aria-pressed="false" aria-expanded="false" aria-controls="inspector" data-pin="dryer">
+                <span class="pin-num">3</span><span data-i18n="pinDryer">Сушарка S219</span>
+              </button>
+              <button type="button" class="pin" style="left: 65%; top: 44%;" aria-pressed="false" aria-expanded="false" aria-controls="inspector" data-pin="silos">
+                <span class="pin-num">4</span><span data-i18n="pinSilos">Силоси</span>
+              </button>
+              <button type="button" class="pin" style="left: 83%; top: 53%;" aria-pressed="false" aria-expanded="false" aria-controls="inspector" data-pin="loadout">
+                <span class="pin-num">5</span><span data-i18n="pinLoadout">Відвантаження у фуру</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- On-demand inspector -->
+          <aside class="inspector" id="inspector" aria-labelledby="insTitle" tabindex="-1" hidden>
+            <div class="inspector-head">
+              <span class="inspector-code" id="insCode">DRY-01</span>
+              <div class="inspector-nav">
+                <button type="button" class="icon-btn" id="prevUnitBtn" data-i18n-aria="prevUnitAria" aria-label="Попередній вузол">‹</button>
+                <button type="button" class="icon-btn" id="nextUnitBtn" data-i18n-aria="nextUnitAria" aria-label="Наступний вузол">›</button>
+                <button type="button" class="icon-btn" id="insClose" data-i18n-aria="closeAria" aria-label="Закрити">&times;</button>
+              </div>
+            </div>
+            <h2 class="inspector-title" id="insTitle">Шахтна зерносушарка Perry S219</h2>
+            <p class="inspector-body" id="insDesc"></p>
+            <div class="inspector-actions">
+              <button type="button" class="btn btn-primary" id="insIsolate" aria-pressed="false" data-i18n="btnShowAlone">Показати окремо</button>
+              <button type="button" class="btn" id="insReset" data-i18n="btnResetCam">Скинути камеру</button>
+            </div>
+            <details class="source-details" id="sourceDetails">
+              <summary data-i18n="detailsSources">Джерела та точність моделі</summary>
+              <p id="insEvidence"></p>
+              <p class="legend-note" data-i18n="legendNote">V — підтверджено сайтом Perry · R — реконструйовано за фото · C — концептуальна схема.</p>
+            </details>
+          </aside>
+
+          <!-- Compact Bottom Dock -->
+          <div class="bottom-dock">
+            <button type="button" class="dock-btn" id="scopeBtn" aria-pressed="false" data-i18n="btnDryerOnly">Лише сушарка</button>
+            <button type="button" class="dock-btn" id="resetBtn" data-i18n="btnResetCam">Скинути камеру</button>
+            <button type="button" class="dock-btn" id="fsBtn" aria-pressed="false" data-i18n="btnFullscreen">На весь екран</button>
+          </div>
+        </section>
+
+        <!-- PANEL 2: WORK CYCLE ANIMATION -->
+        <section role="tabpanel" id="panel-cycle" aria-labelledby="tab-cycle" tabindex="0" hidden>
+          <div class="scene-stage">
+            <img
+              class="scene-media"
+              src="./assets/concept4-diorama.jpg"
+              data-i18n-alt="altCycle"
+              alt="Цикл руху зерна комплексом"
+              onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
+            />
+            <div class="img-fallback" hidden data-i18n="imgFallback">Не вдалося завантажити зображення комплексу.</div>
+            <div class="active-marker" id="cycleMarker" style="left: 16%; top: 64%;">
+              1. Фура висипає зерно в яму
+            </div>
+          </div>
+
+          <div class="cycle-dock">
+            <div class="cycle-top">
+              <button type="button" class="btn btn-primary" id="playBtn">▶ Старт циклу</button>
+              <button type="button" class="btn" id="restartBtn" data-i18n="btnRestart">↺ Спочатку</button>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value="0"
+                class="cycle-slider"
+                id="cycleSlider"
+                data-i18n-aria="sliderAria"
+                aria-label="Таймлайн циклу роботи"
+              />
+              <span class="cycle-hint" id="cycleHint" aria-live="polite">На паузі — камеру можна вільно крутити</span>
+            </div>
+            <div class="cycle-steps">
+              <button type="button" class="step-chip" aria-current="step" data-step="0" data-i18n="step0">1. Приймання</button>
+              <button type="button" class="step-chip" data-step="1" data-i18n="step1">2. Очищення</button>
+              <button type="button" class="step-chip" data-step="2" data-i18n="step2">3. Буфер</button>
+              <button type="button" class="step-chip" data-step="3" data-i18n="step3">4. Сушіння</button>
+              <button type="button" class="step-chip" data-step="4" data-i18n="step4">5. Охолодження</button>
+              <button type="button" class="step-chip" data-step="5" data-i18n="step5">6. Силоси і фура</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- PANEL 3: INSIDE DRYER CUTAWAY -->
+        <section role="tabpanel" id="panel-inside" aria-labelledby="tab-inside" tabindex="0" hidden>
+          <div class="scene-stage">
+            <img
+              class="cutaway-media"
+              src="./assets/concept3-cutaway.jpg"
+              data-i18n-alt="altInside"
+              alt="Розріз сушарки Perry"
+              onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
+            />
+            <div class="img-fallback" hidden data-i18n="imgFallback">Не вдалося завантажити зображення розрізу.</div>
+            <div class="cut-tag" style="left: 44%; top: 14%;" id="tagBuffer" data-i18n="tagBuffer">Верхній буфер запасу</div>
+            <div class="cut-tag warm-zone" style="left: 18%; top: 41%;" id="tagDry" data-i18n="tagDry">Зона сушіння (~70–75% висоти шахти)</div>
+            <div class="cut-tag cool-zone" style="left: 18%; top: 64%;" id="tagCool" data-i18n="tagCool">Зона охолодження (~25–30% висоти шахти)</div>
+            <div class="cut-tag" style="left: 56%; top: 75%;" id="tagDis" data-i18n="tagDis">Дозоване вивантаження на конвеєр</div>
+          </div>
+
+          <div class="bottom-dock">
+            <button type="button" class="dock-btn" aria-pressed="true" data-cut="grain">
+              <span class="swatch-dot" style="background:#ca8a04"></span>
+              <span data-i18n="cutGrain">Потік зерна</span>
+            </button>
+            <button type="button" class="dock-btn" aria-pressed="true" data-cut="warm">
+              <span class="swatch-dot" style="background:#d97706"></span>
+              <span data-i18n="cutWarm">Тепле повітря</span>
+            </button>
+            <button type="button" class="dock-btn" aria-pressed="true" data-cut="cool">
+              <span class="swatch-dot" style="background:#0891b2"></span>
+              <span data-i18n="cutCool">Холодне повітря</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- PANEL 4: CAMERA ANGLES -->
+        <section role="tabpanel" id="panel-angles" aria-labelledby="tab-angles" tabindex="0" hidden>
+          <div class="angles-grid">
+            <div class="sheet-box">
+              <img
+                src="./assets/concept2-angles.jpg"
+                data-i18n-alt="altAngles"
+                alt="Ракурси комплексу"
+                onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
+              />
+              <div class="img-fallback" hidden data-i18n="imgFallback">Не вдалося завантажити ракурси.</div>
+              <div class="quad-frame" id="quadFrame" style="left: 0; top: 0;"></div>
+            </div>
+            <div class="preset-list" role="radiogroup" data-i18n-aria="anglesGroupAria" aria-label="Ракурси камери">
+              <button type="button" role="radio" class="preset-item" aria-checked="true" data-quad="0,0">
+                <strong data-i18n="ang1Title">1. Загальний вигляд (3/4)</strong>
+                <span data-i18n="ang1Desc">Показує весь ланцюг: від приймання фури до силосів і відвантаження.</span>
+              </button>
+              <button type="button" role="radio" class="preset-item" aria-checked="false" data-quad="50,0">
+                <strong data-i18n="ang2Title">2. План зверху</strong>
+                <span data-i18n="ang2Desc">Зручно пояснювати логістику руху зерна по майданчику.</span>
+              </button>
+              <button type="button" role="radio" class="preset-item" aria-checked="false" data-quad="0,50">
+                <strong data-i18n="ang3Title">3. Рівень очей біля ями</strong>
+                <span data-i18n="ang3Desc">Передає реальний масштаб сушарки поруч із вантажівкою.</span>
+              </button>
+              <button type="button" role="radio" class="preset-item" aria-checked="false" data-quad="50,50">
+                <strong data-i18n="ang4Title">4. Інженерна сторона</strong>
+                <span data-i18n="ang4Desc">Вентилятори, повітряні камери, теплогенератор та шафа керування.</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Native Top-Layer Popover for Disclaimer -->
+    <div id="model-disclaimer" popover="auto" aria-labelledby="popTitle">
+      <h2 class="popover-title" id="popTitle" data-i18n="popTitle">Попередня реконструйована модель</h2>
+      <p style="margin:0 0 12px; color:var(--ink-muted);" data-i18n="popBody">
+        Ця 3D-сцена створена для інженерної презентації принципу роботи комплексу Perry S219 та лінії доробки. Пропорції реконструйовані за відкритими матеріалами і не замінюють офіційне робоче креслення.
+      </p>
+      <button type="button" class="btn btn-primary" popovertarget="model-disclaimer" popovertargetaction="hide" data-i18n="btnClose">Зрозуміло</button>
+    </div>
+
+    <script>
+      const UNIT_ORDER = ["intake", "aspirator", "dryer", "silos", "loadout"];
+
+      const UNIT_DATA = {
+        intake: {
+          code: "IN-01",
+          title: { uk: "Крита завальна яма для авто", en: "Covered Drive-Over Grain Intake Pit" },
+          desc: {
+            uk: "Фура заїжджає під навіс і висипає вологе зерно у приймальний бункер. Підземний транспортер подає його до норії.",
+            en: "A grain truck drives under the canopy and tips wet grain into the hopper; an under-pit conveyor feeds the intake elevator."
+          },
+          evidence: {
+            uk: "Концептуально (C) — типова схема приймання за технологічним ланцюгом (Етап 3).",
+            en: "Conceptual (C) — typical intake arrangement based on the technological chain."
+          }
+        },
+        aspirator: {
+          code: "ASP-01",
+          title: { uk: "Аспіратор попереднього очищення AC-60", en: "Perry AC-60 Pre-Cleaning Aspirator" },
+          desc: {
+            uk: "Відділяє пил, полову й легкі домішки перед зоною високих температур — знижує ризик займання на соняшнику та сої.",
+            en: "Separates dust, chaff, and husks before the high-temperature zone — key fire protection for sunflower and soy."
+          },
+          evidence: {
+            uk: "Підтверджено (V) наявність у кейсі Шостак (perry.in.ua); 3D-габарити реконструйовані (R).",
+            en: "Verified (V) usage in the Shostak case (perry.in.ua); 3D proportions reconstructed (R)."
+          }
+        },
+        dryer: {
+          code: "DRY-01",
+          title: { uk: "Шахтна зерносушарка Perry S219", en: "Perry S219 Shaft Grain Dryer" },
+          desc: {
+            uk: "Зерно рухається вниз під власною вагою крізь зону сушіння й зону охолодження без різких перепадів температури.",
+            en: "Grain moves downward by gravity through the drying and cooling zones without thermal shock."
+          },
+          evidence: {
+            uk: "Реконструйовано (R) за описом серії S та фото; заявлена продуктивність кейсу — 30 т/год.",
+            en: "Reconstructed (R) from S-series overview and photos; Shostak case stated capacity is 30 t/h."
+          }
+        },
+        silos: {
+          code: "STO-01",
+          title: { uk: "Буферні та основні силоси", en: "Buffer & Storage Silos" },
+          desc: {
+            uk: "Готове зерно піднімається верхньою галереєю в оперативні буфери або оцинковані силоси тривалого зберігання.",
+            en: "Dried grain travels along the overhead conveyor bridge into buffer hoppers or long-term galvanized silos."
+          },
+          evidence: {
+            uk: "Концептуально (C) — модульна лінія зберігання для показу повного циклу заводу.",
+            en: "Conceptual (C) — modular storage expansion showing the complete plant workflow."
+          }
+        },
+        loadout: {
+          code: "OUT-01",
+          title: { uk: "Бункер відвантаження в авто", en: "Truck Load-Out Hopper" },
+          desc: {
+            uk: "Забезпечує швидке навантаження сухого зерна безпосередньо в кузов вантажівки.",
+            en: "Allows fast, controlled loading of dried grain directly into a haul truck."
+          },
+          evidence: {
+            uk: "Концептуально (C) — фінальна ланка маршруту зерна.",
+            en: "Conceptual (C) — final stage of the grain route."
+          }
+        }
+      };
+
+      const CYCLE_STEPS = [
+        { uk: "1. Фура висипає зерно в яму", en: "1. Truck tips grain into intake pit", x: "16%", y: "64%" },
+        { uk: "2. Очищення через AC-60", en: "2. Pre-cleaning in AC-60 aspirator", x: "33%", y: "55%" },
+        { uk: "3. Подача у верхній буфер", en: "3. Elevator feeds dryer top buffer", x: "42%", y: "22%" },
+        { uk: "4. Сушіння в шахті", en: "4. Drying zone inside shaft", x: "43%", y: "41%" },
+        { uk: "5. Охолодження перед виходом", en: "5. Cooling zone before discharge", x: "43%", y: "62%" },
+        { uk: "6. Силоси та відвантаження у фуру", en: "6. Storage silos & truck load-out", x: "73%", y: "46%" }
+      ];
+
+      const DICT = {
+        uk: {
+          pageHeading: "Perry 3D — Інтерактивна демонстрація зерносушильного комплексу",
+          tablistAria: "Режими огляду",
+          paletteGroupAria: "Вибір палітри",
+          langGroupAria: "Вибір мови",
+          anglesGroupAria: "Ракурси камери",
+          prevUnitAria: "Попередній вузол",
+          nextUnitAria: "Наступний вузол",
+          closeAria: "Закрити панель",
+          sliderAria: "Таймлайн циклу роботи",
+          altComplex: "Зерносушильний комплекс Perry S219",
+          altCycle: "Цикл руху зерна комплексом",
+          altInside: "Розріз сушарки Perry",
+          altAngles: "Ракурси комплексу",
+          imgFallback: "Не вдалося завантажити зображення.",
+          prelimBadge: "ⓘ Попередня 3D-модель · не креслення",
+          tabComplex: "Огляд комплексу",
+          tabCycle: "Цикл роботи",
+          tabInside: "Всередині сушарки",
+          tabAngles: "Ракурси",
+          palLight: "Світла",
+          palWarm: "Тепла",
+          pinIntake: "Приймання зерна",
+          pinClean: "Очищення AC-60",
+          pinDryer: "Сушарка S219",
+          pinSilos: "Силоси",
+          pinLoadout: "Відвантаження у фуру",
+          btnShowAlone: "Показати окремо",
+          btnShowAll: "Весь комплекс",
+          btnResetCam: "Скинути камеру",
+          detailsSources: "Джерела та точність моделі",
+          legendNote: "V — підтверджено сайтом Perry · R — реконструйовано за фото · C — концептуальна схема.",
+          btnDryerOnly: "Лише сушарка",
+          btnFullscreen: "На весь екран",
+          btnExitFullscreen: "Вийти з повного екрана",
+          btnStart: "▶ Старт циклу",
+          btnResume: "▶ Продовжити",
+          btnPause: "⏸ Пауза",
+          btnRestart: "↺ Спочатку",
+          hintPlaying: "Цикл відтворюється (можна поставити на паузу)",
+          hintPaused: "На паузі — камеру можна вільно крутити",
+          step0: "1. Приймання",
+          step1: "2. Очищення",
+          step2: "3. Буфер",
+          step3: "4. Сушіння",
+          step4: "5. Охолодження",
+          step5: "6. Силоси і фура",
+          tagBuffer: "Верхній буфер запасу",
+          tagDry: "Зона сушіння (~70–75% висоти шахти)",
+          tagCool: "Зона охолодження (~25–30% висоти шахти)",
+          tagDis: "Дозоване вивантаження на конвеєр",
+          cutGrain: "Потік зерна",
+          cutWarm: "Тепле повітря",
+          cutCool: "Холодне повітря",
+          ang1Title: "1. Загальний вигляд (3/4)",
+          ang1Desc: "Показує весь ланцюг: від приймання фури до силосів і відвантаження.",
+          ang2Title: "2. План зверху",
+          ang2Desc: "Зручно пояснювати логістику руху зерна по майданчику.",
+          ang3Title: "3. Рівень очей біля ями",
+          ang3Desc: "Передає реальний масштаб сушарки поруч із вантажівкою.",
+          ang4Title: "4. Інженерна сторона",
+          ang4Desc: "Вентилятори, повітряні камери, теплогенератор та шафа керування.",
+          popTitle: "Попередня реконструйована модель",
+          popBody: "Ця 3D-сцена створена для інженерної презентації принципу роботи комплексу Perry S219 та лінії доробки. Пропорції реконструйовані за відкритими матеріалами і не замінюють офіційне робоче креслення.",
+          btnClose: "Зрозуміло",
+          fsBlocked: "Повноекранний режим заблоковано браузером."
+        },
+        en: {
+          pageHeading: "Perry 3D — Interactive Grain Drying Complex Showcase",
+          tablistAria: "View modes",
+          paletteGroupAria: "Palette selection",
+          langGroupAria: "Language selection",
+          anglesGroupAria: "Camera presets",
+          prevUnitAria: "Previous unit",
+          nextUnitAria: "Next unit",
+          closeAria: "Close panel",
+          sliderAria: "Work cycle timeline",
+          altComplex: "Perry S219 Grain Drying Complex",
+          altCycle: "Grain flow cycle across the complex",
+          altInside: "Perry dryer cutaway view",
+          altAngles: "Complex camera angles",
+          imgFallback: "Unable to load preview image.",
+          prelimBadge: "ⓘ Preliminary 3D model · not a drawing",
+          tabComplex: "Complex View",
+          tabCycle: "Work Cycle",
+          tabInside: "Inside Dryer",
+          tabAngles: "Camera Views",
+          palLight: "Light",
+          palWarm: "Warm",
+          pinIntake: "Grain Intake",
+          pinClean: "AC-60 Aspirator",
+          pinDryer: "S219 Dryer",
+          pinSilos: "Silos",
+          pinLoadout: "Truck Load-Out",
+          btnShowAlone: "Show Dryer Only",
+          btnShowAll: "Full Complex",
+          btnResetCam: "Reset Camera",
+          detailsSources: "Sources & Model Accuracy",
+          legendNote: "V — verified via Perry website · R — reconstructed from photos · C — conceptual layout.",
+          btnDryerOnly: "Dryer Only",
+          btnFullscreen: "Fullscreen",
+          btnExitFullscreen: "Exit Fullscreen",
+          btnStart: "▶ Start Cycle",
+          btnResume: "▶ Resume",
+          btnPause: "⏸ Pause",
+          btnRestart: "↺ Restart",
+          hintPlaying: "Cycle playing (pause anytime to inspect)",
+          hintPaused: "Paused — free 3D camera orbit",
+          step0: "1. Intake",
+          step1: "2. Cleaning",
+          step2: "3. Buffer",
+          step3: "4. Drying",
+          step4: "5. Cooling",
+          step5: "6. Silos & Truck",
+          tagBuffer: "Upper reserve buffer",
+          tagDry: "Drying zone (~70–75% of shaft height)",
+          tagCool: "Cooling zone (~25–30% of shaft height)",
+          tagDis: "Metered discharge onto conveyor",
+          cutGrain: "Grain Flow",
+          cutWarm: "Warm Drying Air",
+          cutCool: "Cool Ambient Air",
+          ang1Title: "1. Overview (3/4 View)",
+          ang1Desc: "Shows the complete line from truck intake to storage silos and load-out.",
+          ang2Title: "2. Top Plan",
+          ang2Desc: "Ideal for explaining grain logistics across the site.",
+          ang3Title: "3. Eye Level by Intake Pit",
+          ang3Desc: "Conveys true dryer scale right next to the grain truck.",
+          ang4Title: "4. Engineering Rear Side",
+          ang4Desc: "Fans, air plenums, heat source, and PLC control cabinet.",
+          popTitle: "Preliminary Reconstructed Model",
+          popBody: "This 3D scene demonstrates the operating principle of the Perry S219 drying complex. Proportions are reconstructed from public references and do not replace official engineering drawings.",
+          btnClose: "Got it",
+          fsBlocked: "Fullscreen mode was blocked by the browser."
+        }
+      };
+
+      let currentLang = "uk";
+      let activeUnitKey = null;
+      let lastTriggerPin = null;
+      let dryerOnly = false;
+      let playing = false;
+      let startedOnce = false;
+      let pct = 0;
+      let timer = null;
+
+      const tabs = [...document.querySelectorAll('[role="tab"]')];
+      const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+      const pins = [...document.querySelectorAll("[data-pin]")];
+      const inspector = document.getElementById("inspector");
+      const zoomCanvas = document.getElementById("zoomCanvas");
+      const scopeBtn = document.getElementById("scopeBtn");
+      const insIsolate = document.getElementById("insIsolate");
+      const fsBtn = document.getElementById("fsBtn");
+      const playBtn = document.getElementById("playBtn");
+      const cycleSlider = document.getElementById("cycleSlider");
+      const cycleHint = document.getElementById("cycleHint");
+      const statusLive = document.getElementById("statusLive");
+      const sourceDetails = document.getElementById("sourceDetails");
+
+      function announce(msg) {
+        statusLive.textContent = msg;
+      }
+
+      // Accessible Tabs + Roving Tabindex + Arrow Keys
+      function activateTab(tabId, moveFocus = false) {
+        tabs.forEach((t) => {
+          const selected = t.id === tabId;
+          t.setAttribute("aria-selected", String(selected));
+          t.tabIndex = selected ? 0 : -1;
+          if (selected && moveFocus) t.focus();
+        });
+        panels.forEach((p) => {
+          p.hidden = p.getAttribute("aria-labelledby") !== tabId;
+        });
+      }
+
+      tabs.forEach((t) => t.addEventListener("click", () => activateTab(t.id)));
+
+      document.querySelector('[role="tablist"]').addEventListener("keydown", (e) => {
+        const idx = tabs.findIndex((t) => t.getAttribute("aria-selected") === "true");
+        if (idx < 0) return;
+        let next = -1;
+        if (e.key === "ArrowRight") next = (idx + 1) % tabs.length;
+        else if (e.key === "ArrowLeft") next = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === "Home") next = 0;
+        else if (e.key === "End") next = tabs.length - 1;
+        if (next >= 0) {
+          e.preventDefault();
+          activateTab(tabs[next].id, true);
+        }
+      });
+
+      // Light Palettes Switcher
+      document.querySelectorAll("[data-palette-btn]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.body.dataset.palette = btn.dataset.paletteBtn;
+          document.querySelectorAll("[data-palette-btn]").forEach((b) =>
+            b.setAttribute("aria-pressed", String(b === btn))
+          );
+        });
+      });
+
+      // Inspector Drawer
+      function renderInspector(key) {
+        const u = UNIT_DATA[key];
+        if (!u) return;
+        document.getElementById("insCode").textContent = u.code;
+        document.getElementById("insTitle").textContent = u.title[currentLang];
+        document.getElementById("insDesc").textContent = u.desc[currentLang];
+        document.getElementById("insEvidence").textContent = u.evidence[currentLang];
+      }
+
+      function openInspector(key, triggerEl = null) {
+        if (!UNIT_DATA[key]) return;
+        if (activeUnitKey !== key) sourceDetails.open = false;
+        activeUnitKey = key;
+        if (triggerEl) lastTriggerPin = triggerEl;
+        pins.forEach((p) => {
+          const match = p.dataset.pin === key;
+          p.setAttribute("aria-pressed", String(match));
+          p.setAttribute("aria-expanded", String(match));
+        });
+        renderInspector(key);
+        inspector.hidden = false;
+        if (triggerEl) document.getElementById("insClose").focus();
+      }
+
+      function closeInspector(restoreFocus = false) {
+        inspector.hidden = true;
+        activeUnitKey = null;
+        pins.forEach((p) => {
+          p.setAttribute("aria-pressed", "false");
+          p.setAttribute("aria-expanded", "false");
+        });
+        if (restoreFocus && lastTriggerPin) {
+          lastTriggerPin.focus();
+          lastTriggerPin = null;
+        }
+      }
+
+      pins.forEach((p) =>
+        p.addEventListener("click", () => {
+          if (!inspector.hidden && activeUnitKey === p.dataset.pin) closeInspector(true);
+          else openInspector(p.dataset.pin, p);
+        })
+      );
+
+      document.getElementById("insClose").addEventListener("click", () => closeInspector(true));
+
+      document.getElementById("prevUnitBtn").addEventListener("click", () => {
+        const cur = UNIT_ORDER.indexOf(activeUnitKey || "dryer");
+        const prevKey = UNIT_ORDER[(cur - 1 + UNIT_ORDER.length) % UNIT_ORDER.length];
+        openInspector(prevKey);
+      });
+
+      document.getElementById("nextUnitBtn").addEventListener("click", () => {
+        const cur = UNIT_ORDER.indexOf(activeUnitKey || "dryer");
+        const nextKey = UNIT_ORDER[(cur + 1) % UNIT_ORDER.length];
+        openInspector(nextKey);
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !inspector.hidden) {
+          closeInspector(true);
+        }
+      });
+
+      function setDryerOnly(on) {
+        dryerOnly = on;
+        zoomCanvas.classList.toggle("dryer-only", on);
+        scopeBtn.setAttribute("aria-pressed", String(on));
+        insIsolate.setAttribute("aria-pressed", String(on));
+        insIsolate.textContent = on ? DICT[currentLang].btnShowAll : DICT[currentLang].btnShowAlone;
+        pins.forEach((p) => {
+          const keep = p.dataset.pin === "dryer" || p.dataset.pin === "aspirator";
+          p.hidden = on && !keep;
+        });
+      }
+
+      scopeBtn.addEventListener("click", () => setDryerOnly(!dryerOnly));
+      insIsolate.addEventListener("click", () => setDryerOnly(!dryerOnly));
+      document.getElementById("insReset").addEventListener("click", () => setDryerOnly(false));
+      document.getElementById("resetBtn").addEventListener("click", () => {
+        setDryerOnly(false);
+        closeInspector(false);
+      });
+
+      // Fullscreen with status sync
+      function syncFullscreenBtn() {
+        const isFs = Boolean(document.fullscreenElement);
+        fsBtn.setAttribute("aria-pressed", String(isFs));
+        fsBtn.textContent = isFs ? DICT[currentLang].btnExitFullscreen : DICT[currentLang].btnFullscreen;
+      }
+
+      fsBtn.addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => announce(DICT[currentLang].fsBlocked));
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+      document.addEventListener("fullscreenchange", syncFullscreenBtn);
+
+      // Cycle Playback + Scrubbable Slider
+      function syncCycle() {
+        const idx = Math.min(CYCLE_STEPS.length - 1, Math.floor((pct / 100) * CYCLE_STEPS.length));
+        const s = CYCLE_STEPS[idx];
+        cycleSlider.value = String(Math.round(pct));
+        const marker = document.getElementById("cycleMarker");
+        marker.textContent = s[currentLang];
+        marker.style.left = s.x;
+        marker.style.top = s.y;
+        document.querySelectorAll("[data-step]").forEach((b) => {
+          if (Number(b.dataset.step) === idx) b.setAttribute("aria-current", "step");
+          else b.removeAttribute("aria-current");
+        });
+      }
+
+      function syncPlayLabels() {
+        const t = DICT[currentLang];
+        if (playing) {
+          playBtn.textContent = t.btnPause;
+          cycleHint.textContent = t.hintPlaying;
+        } else {
+          playBtn.textContent = startedOnce && pct > 0 ? t.btnResume : t.btnStart;
+          cycleHint.textContent = t.hintPaused;
+        }
+      }
+
+      function setPlaying(next) {
+        playing = next;
+        if (playing) startedOnce = true;
+        if (timer) clearInterval(timer);
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (playing) {
+          timer = setInterval(
+            () => {
+              pct = (pct + (reduceMotion ? 17 : 1.2)) % 100;
+              syncCycle();
+            },
+            reduceMotion ? 1200 : 90
+          );
+        }
+        syncPlayLabels();
+      }
+
+      playBtn.addEventListener("click", () => setPlaying(!playing));
+      document.getElementById("restartBtn").addEventListener("click", () => {
+        pct = 0;
+        startedOnce = false;
+        syncCycle();
+        syncPlayLabels();
+      });
+
+      cycleSlider.addEventListener("input", () => {
+        pct = Number(cycleSlider.value);
+        syncCycle();
+      });
+
+      document.querySelectorAll("[data-step]").forEach((b) =>
+        b.addEventListener("click", () => {
+          pct = (Number(b.dataset.step) / CYCLE_STEPS.length) * 100 + 2;
+          syncCycle();
+        })
+      );
+
+      // Cutaway toggles
+      document.querySelectorAll("[data-cut]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          const next = btn.getAttribute("aria-pressed") !== "true";
+          btn.setAttribute("aria-pressed", String(next));
+          const k = btn.dataset.cut;
+          if (k === "warm") document.getElementById("tagDry").hidden = !next;
+          if (k === "cool") document.getElementById("tagCool").hidden = !next;
+          if (k === "grain") {
+            document.getElementById("tagBuffer").hidden = !next;
+            document.getElementById("tagDis").hidden = !next;
+          }
+        })
+      );
+
+      // Angles selector
+      document.querySelectorAll("[data-quad]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-quad]").forEach((b) =>
+            b.setAttribute("aria-checked", String(b === btn))
+          );
+          const [x, y] = btn.dataset.quad.split(",");
+          const q = document.getElementById("quadFrame");
+          q.style.left = x + "%";
+          q.style.top = y + "%";
+        })
+      );
+
+      // Complete Bilingual UA/EN Switcher
+      function applyLanguage(lang) {
+        currentLang = lang;
+        document.documentElement.lang = lang;
+        const t = DICT[lang];
+        document.querySelectorAll("[data-lang-btn]").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b.dataset.langBtn === lang))
+        );
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const k = el.dataset.i18n;
+          if (t[k]) el.textContent = t[k];
+        });
+        document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+          const k = el.dataset.i18nAria;
+          if (t[k]) el.setAttribute("aria-label", t[k]);
+        });
+        document.querySelectorAll("[data-i18n-alt]").forEach((el) => {
+          const k = el.dataset.i18nAlt;
+          if (t[k]) el.setAttribute("alt", t[k]);
+        });
+        if (activeUnitKey) renderInspector(activeUnitKey);
+        insIsolate.textContent = dryerOnly ? t.btnShowAll : t.btnShowAlone;
+        syncFullscreenBtn();
+        syncCycle();
+        syncPlayLabels();
+      }
+
+      document.querySelectorAll("[data-lang-btn]").forEach((btn) =>
+        btn.addEventListener("click", () => applyLanguage(btn.dataset.langBtn))
+      );
+
+      applyLanguage("uk");
+    </script>
+  </body>
+</html>
