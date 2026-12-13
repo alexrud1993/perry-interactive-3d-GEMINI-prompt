@@ -418,19 +418,28 @@ export class DryerEngine {
     this.controls.target.y = THREE.MathUtils.clamp(this.controls.target.y, 0.25, 34);
     this.controls.target.z = THREE.MathUtils.clamp(this.controls.target.z, -28, 28);
     this.controls.update();
+    // Collision guard — keep the camera from tunnelling *inside* the solid dryer
+    // geometry, but never glue it to the shell and never block zoom-out.
+    // The ray is cast from the orbit target (which sits at the column centre)
+    // toward the camera; the first hit is the near shell surface. The camera is
+    // allowed to sit at ANY distance outside that surface, so the user can always
+    // orbit and zoom freely (including all the way back to the overview preset).
+    // We only push the camera OUT (never pull it in) when it has actually
+    // penetrated past the surface (camera distance < surface distance).
     if (this.camera.position.distanceToSquared(this.lastCollisionCameraPosition) > 0.0025) {
       this.lastCollisionCameraPosition.copy(this.camera.position);
       this.collisionDirection.subVectors(this.camera.position, this.controls.target);
       const distance = this.collisionDirection.length();
       this.collisionDirection.normalize();
       this.collisionRaycaster.set(this.controls.target, this.collisionDirection);
-      this.collisionRaycaster.near = 1.2;
-      this.collisionRaycaster.far = Math.max(1.2, distance - 0.35);
+      this.collisionRaycaster.near = 0.001;
+      this.collisionRaycaster.far = Math.max(this.controls.maxDistance, distance + 1);
       const hit = this.collisionRaycaster.intersectObject(this.dryer.root, true)[0];
-      if (hit && hit.distance < distance - 0.35) {
+      if (hit && distance < hit.distance - 0.35) {
+        const safe = Math.max(distance, hit.distance + 0.65, this.controls.minDistance);
         this.camera.position
           .copy(this.controls.target)
-          .addScaledVector(this.collisionDirection, Math.max(this.controls.minDistance, hit.distance - 0.65));
+          .addScaledVector(this.collisionDirection, safe);
         this.controls.update();
       }
     }
