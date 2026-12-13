@@ -193,9 +193,15 @@ function PlantCameraRig({
       camera.fov = fov;
       orbit.target.copy(target);
       orbit.update();
-    } else {
+    } else if (viewRequest.nonce !== prevNonce.current) {
+      // Start a one-shot flight ONLY when the requested preset/view actually
+      // changed. Plain re-renders (selection toggle, resize, simulation %/progress
+      // updates) must not re-arm a flight — otherwise the camera would re-snap to
+      // the station and the user could never orbit or zoom away from it.
       flight.current = { target, offset, fov };
     }
+    // Advance the nonce tracker on every run so unrelated re-renders never
+    // re-trigger a flight.
     prevNonce.current = viewRequest.nonce;
     camera.updateProjectionMatrix();
     invalidate();
@@ -235,12 +241,20 @@ function PlantCameraRig({
       cameraDirection.subVectors(camera.position, orbit.target);
       const distance = cameraDirection.length();
       cameraDirection.normalize();
+      // Collision guard — keep the camera from tunnelling *inside* solid geometry,
+      // but never glue it to a surface and never block zoom-out. The ray is cast
+      // from the orbit target toward the camera; the first hit is the near
+      // surface. The camera may sit at any distance outside that surface, so the
+      // user can always orbit/zoom freely (back to the full complex overview).
+      // We push the camera OUT (never pull it in) only when it has actually
+      // penetrated past the surface (camera distance < surface distance).
       collisionRaycaster.set(orbit.target, cameraDirection);
-      collisionRaycaster.near = 1.2;
-      collisionRaycaster.far = Math.max(1.2, distance - 0.35);
+      collisionRaycaster.near = 0.001;
+      collisionRaycaster.far = Math.max(orbit.maxDistance, distance + 1);
       const hit = collisionRaycaster.intersectObjects(colliders, false)[0];
-      if (hit && hit.distance < distance - 0.35) {
-        camera.position.copy(orbit.target).addScaledVector(cameraDirection, Math.max(5, hit.distance - 0.65));
+      if (hit && distance < hit.distance - 0.35) {
+        const safe = Math.max(distance, hit.distance + 0.65, orbit.minDistance);
+        camera.position.copy(orbit.target).addScaledVector(cameraDirection, safe);
         orbit.update();
       }
     }
